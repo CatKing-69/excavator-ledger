@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>怪手記帳本｜工程出工自動算數 App</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 隱藏捲軸但保留滑動功能 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* 確保數字對齊 */
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    /* 底部安全區域適配 */
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    /* 點擊回饋 */
+    button:active { transform: scale(0.97); }
+    /* 日期選擇器暗色模式優化 */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- 手機 App 外框容器（桌面置中模擬手機，手機全寬） -->
+  <div id="app" class="max-w-md mx-auto min-h-screen bg-zinc-950 flex flex-col relative shadow-2xl shadow-black border-x border-zinc-900">
+
+    <!-- 頂部狀態標題列 -->
+    <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20 text-zinc-950 font-black text-lg">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 17h12a3 3 0 0 1 0 6H4a3 3 0 0 1 0-6Z"/>
+            <path d="M5 17v-5a2 2 0 0 1 2-2h5l2 7"/>
+            <path d="M12 10l4-6 4 4-2 5"/>
+            <path d="M18 13l3 2-1 3-3-1"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="header-title" class="text-base font-bold tracking-tight text-white leading-tight">怪手記帳本</h1>
+          <p id="header-subtitle" class="text-[11px] text-zinc-400 font-medium">出工紀錄與自動算數</p>
+        </div>
+      </div>
+      <div id="header-right-action"></div>
+    </header>
+
+    <!-- 主要內容區域（底部預留導覽列空間） -->
+    <main id="main-content" class="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4">
+      <!-- 由 JavaScript 動態渲染各分頁內容 -->
+    </main>
+
+    <!-- 底部固定導覽列 (Bottom Tab Bar) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-zinc-900/95 backdrop-blur-lg border-t border-zinc-800 pb-safe">
+      <div class="grid grid-cols-4 items-center h-16 px-2 relative">
+        <!-- 明細 -->
+        <button onclick="switchTab('list')" id="tab-list" class="tab-btn flex flex-col items-center justify-center gap-1 py-1 text-amber-400 transition-colors">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+          </svg>
+          <span class="text-[11px] font-semibold">明細</span>
+        </button>
+
+        <!-- ＋記一筆（醒目工程黃按鈕） -->
+        <button onclick="openAddForm()" id="tab-add" class="tab-btn flex flex-col items-center justify-center -mt-5">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-zinc-950 flex items-center justify-center shadow-lg shadow-amber-500/30 border-4 border-zinc-950">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+          </div>
+          <span class="text-[11px] font-bold text-amber-400 mt-0.5">記一筆</span>
+        </button>
+
+        <!-- 統計 -->
+        <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400 hover:text-zinc-200 transition-colors">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+          <span class="text-[11px] font-semibold">統計</span>
+        </button>
+
+        <!-- 設定 -->
+        <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400 hover:text-zinc-200 transition-colors">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <span class="text-[11px] font-semibold">設定</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Toast 提示訊息 -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+      <div class="bg-zinc-800 border border-amber-500/40 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-sm font-medium whitespace-nowrap">
+        <span id="toast-icon" class="text-amber-400">✓</span>
+        <span id="toast-msg">已儲存</span>
+      </div>
+    </div>
+
+    <!-- 自訂確認 Modal（取代原生 alert / confirm） -->
+    <div id="modal-overlay" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-5">
+      <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-xs p-6 shadow-2xl space-y-4">
+        <div class="space-y-1.5 text-center">
+          <h3 id="modal-title" class="text-lg font-bold text-white">確認操作</h3>
+          <p id="modal-desc" class="text-sm text-zinc-400 leading-relaxed">確定要執行此操作嗎？</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <button id="modal-cancel" class="py-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold text-sm transition-colors">取消</button>
+          <button id="modal-confirm" class="py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm transition-colors">確定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 隱藏的檔案匯入 input -->
+    <input type="file" id="json-import-input" accept=".json" class="hidden" onchange="handleImportJSON(event)" />
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 狀態與本機儲存管理 (State & LocalStorage)
+    // =========================================================================
+    const STORAGE_KEYS = {
+      RECORDS: 'excavator_ledger_records_v1',
+      SETTINGS: 'excavator_ledger_settings_v1',
+    };
+
+    const DEFAULT_SETTINGS = {
+      pricingMode: 'daily',     // 'daily' | 'hourly'
+      baseHours: 8,             // 預設基準工時
+      dailyRate: 3500,          // 預設日薪
+      hourlyRate: 450,          // 預設時薪
+      overtimeEnabled: false,   // 日薪制是否啟用超時加班費率
+      overtimeMultiplier: 1.33, // 加班費率倍率
+      defaultStatus: 'cash',    // 'cash' | 'unpaid' | 'transfer'
+    };
+
+    // 首次載入的範例資料 (2026 年 12 月)
+    const SAMPLE_RECORDS = [
+      {
+        id: 'sample_1',
+        date: '2026-12-02',
+        vendor: '大安工程行',
+        location: '新店中正路工地',
+        hours: 8,
+        pricingMode: 'daily',
+        baseHours: 8,
+        rate: 3500,
+        overtimeEnabled: false,
+        overtimeMultiplier: 1.33,
+        workDays: 1,
+        calculatedAmount: 3500,
+        amount: 3500,
+        isManualAmount: false,
+        status: 'cash',
+        note: '整地與挖管溝，現場領現'
+      },
+      {
+        id: 'sample_2',
+        date: '2026-12-02',
+        vendor: '永信營造',
+        location: '板橋地下室開挖',
+        hours: 10,
+        pricingMode: 'daily',
+        baseHours: 8,
+        rate: 3500,
+        overtimeEnabled: false,
+        overtimeMultiplier: 1.33,
+        workDays: 1.25,
+        calculatedAmount: 4375,
+        amount: 4375,
+        isManualAmount: false,
+        status: 'unpaid',
+        note: '加班2小時，月底統一請款'
+      },
+      {
+        id: 'sample_3',
+        date: '2026-12-01',
+        vendor: '永信營造',
+        location: '中和建案整地',
+        hours: 4,
+        pricingMode: 'daily',
+        baseHours: 8,
+        rate: 3500,
+        overtimeEnabled: false,
+        overtimeMultiplier: 1.33,
+        workDays: 0.5,
+        calculatedAmount: 1750,
+        amount: 1750,
+        isManualAmount: false,
+        status: 'unpaid',
+        note: '上午半工進場清運'
+      },
+      {
+        id: 'sample_4',
+        date: '2026-12-01',
+        vendor: '大安工程行',
+        location: '新店中正路工地',
+        hours: 8,
+        pricingMode: 'daily',
+        baseHours: 8,
+        rate: 3500,
+        overtimeEnabled: false,
+        overtimeMultiplier: 1.33,
+        workDays: 1,
+        calculatedAmount: 3500,
+        amount: 3500,
+        isManualAmount: false,
+        status: 'transfer',
+        note: '已匯入公司帳戶'
+      }
+    ];
+
+    // 應用程式即時狀態
+    let state = {
+      activeTab: 'list', // 'list' | 'form' | 'stats' | 'settings'
+      records: [],
+      settings: { ...DEFAULT_SETTINGS },
+      // 明細頁篩選條件
+      filter: {
+        month: '2026-12', // YYYY-MM 或 'ALL'
+        status: 'all',    // 'all' | 'unpaid' | 'cash' | 'transfer'
+        vendor: 'all',
+        keyword: ''
+      },
+      // 統計頁狀態
+      stats: {
+        range: 'thisMonth', // 'thisMonth' | 'lastMonth' | 'thisYear' | 'all'
+        chartMetric: 'amount' // 'amount' | 'hours'
+      },
+      // 表單編輯狀態
+      editingId: null,
+      form: null
+    };
+
+    // 初始化載入資料
+    function initData() {
+      try {
+        const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        if (savedSettings) {
+          state.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) };
+        }
+        const savedRecords = localStorage.getItem(STORAGE_KEYS.RECORDS);
+        if (savedRecords) {
+          state.records = JSON.parse(savedRecords);
+        } else {
+          // 首次開啟載入範例資料
+          state.records = JSON.parse(JSON.stringify(SAMPLE_RECORDS));
+          saveRecords();
+        }
+      } catch (e) {
+        console.error('讀取本機資料失敗:', e);
+        state.records = JSON.parse(JSON.stringify(SAMPLE_RECORDS));
+      }
+    }
+
+    function saveRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+      } catch (e) {
+        showToast('儲存失敗，請檢查瀏覽器空間', '⚠️');
+      }
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+      } catch (e) {
+        showToast('設定儲存失敗', '⚠️');
+      }
+    }
+
+    // =========================================================================
+    // 2. 工具函式 (Utilities)
+    // =========================================================================
+    function formatMoney(num) {
+      return Math.round(Number(num) || 0).toLocaleString('zh-TW');
+    }
+
+    function formatNum(num, decimals = 2) {
+      const n = Number(num) || 0;
+      return Number(n.toFixed(decimals)).toString();
+    }
+
+    function getWeekday(dateStr) {
+      if (!dateStr) return '';
+      const days = ['日', '一', '二', '三', '四', '五', '六'];
+      const d = new Date(dateStr + 'T00:00:00');
+      return isNaN(d.getTime()) ? '' : `(${days[d.getDay()]})`;
+    }
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCurrentMonthStr() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function shiftMonth(monthStr, delta) {
+      const [y, m] = monthStr.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthLabel(monthStr) {
+      if (monthStr === 'ALL') return '全部紀錄';
+      const [y, m] = monthStr.split('-');
+      return `${y}年${Number(m)}月`;
+    }
+
+    // 自動算數核心函式
+    function calculateWorkAndAmount({ hours, pricingMode, baseHours, rate, overtimeEnabled, overtimeMultiplier }) {
+      const h = Math.max(0, Number(hours) || 0);
+      const bh = Math.max(0.5, Number(baseHours) || 8);
+      const r = Math.max(0, Number(rate) || 0);
+      const otMult = Math.max(1, Number(overtimeMultiplier) || 1.33);
+
+      const workDays = h / bh;
+      let amount = 0;
+
+      if (pricingMode === 'hourly') {
+        amount = h * r;
+      } else {
+        // 日薪制
+        const hourlyEquivalent = r / bh;
+        if (overtimeEnabled && h > bh) {
+          const regularPay = r;
+          const overtimePay = (h - bh) * hourlyEquivalent * otMult;
+          amount = regularPay + overtimePay;
+        } else {
+          amount = (h / bh) * r;
+        }
+      }
+
+      return {
+        workDays: Number(workDays.toFixed(2)),
+        calculatedAmount: Math.round(amount)
+      };
+    }
+
+    const STATUS_META = {
+      unpaid: { label: '未收款', badge: 'bg-rose-500/15 text-rose-400 border-rose-500/30', dot: 'bg-rose-400' },
+      cash: { label: '已收現', badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', dot: 'bg-emerald-400' },
+      transfer: { label: '已匯款', badge: 'bg-sky-500/15 text-sky-400 border-sky-500/30', dot: 'bg-sky-400' }
+    };
+
+    // Toast 提示
+    let toastTimer = null;
+    function showToast(msg, icon = '✓') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    // 自訂確認視窗 Modal
+    let modalConfirmCallback = null;
+    function showConfirmModal({ title, desc, confirmText = '確定', confirmColor = 'bg-red-600 hover:bg-red-500', onConfirm }) {
+      const overlay = document.getElementById('modal-overlay');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-desc').textContent = desc;
+      const confirmBtn = document.getElementById('modal-confirm');
+      confirmBtn.textContent = confirmText;
+      confirmBtn.className = `py-3 rounded-2xl text-white font-semibold text-sm transition-colors ${confirmColor}`;
+      modalConfirmCallback = onConfirm;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+      modalConfirmCallback = null;
+    }
+
+    document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      if (typeof modalConfirmCallback === 'function') modalConfirmCallback();
+      closeConfirmModal();
+    });
+
+    // 剪貼簿複製 (使用 execCommand 相容 iFrame)
+    function copyToClipboard(text) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (ok) {
+          showToast('已複製請款明細，可直接貼到 LINE！', '📋');
+        } else {
+          showToast('複製失敗，請手動選取', '⚠️');
+        }
+      } catch (e) {
+        showToast('瀏覽器不支援自動複製', '⚠️');
+      }
+    }
+
+    // =========================================================================
+    // 3. 分頁切換與主渲染邏輯
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      updateTabBarUI();
+      render();
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    function updateTabBarUI() {
+      const tabs = ['list', 'stats', 'settings'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (!btn) return;
+        if (state.activeTab === t) {
+          btn.classList.remove('text-zinc-400');
+          btn.classList.add('text-amber-400');
+        } else {
+          btn.classList.remove('text-amber-400');
+          btn.classList.add('text-zinc-400');
+        }
+      });
+    }
+
+    function render() {
+      const main = document.getElementById('main-content');
+      const titleEl = document.getElementById('header-title');
+      const subEl = document.getElementById('header-subtitle');
+      const rightEl = document.getElementById('header-right-action');
+      rightEl.innerHTML = '';
+
+      if (state.activeTab === 'list') {
+        titleEl.textContent = '怪手記帳本';
+        subEl.textContent = '出工明細與自動算數';
+        main.innerHTML = renderListPage();
+      } else if (state.activeTab === 'form') {
+        titleEl.textContent = state.editingId ? '編輯出工紀錄' : '新增出工紀錄';
+        subEl.textContent = '輸入時數自動換算工數與金額';
+        rightEl.innerHTML = `
+          <button onclick="switchTab('list')" class="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-semibold hover:bg-zinc-700">
+            返回明細
+          </button>`;
+        main.innerHTML = renderFormPage();
+      } else if (state.activeTab === 'stats') {
+        titleEl.textContent = '對帳與統計報表';
+        subEl.textContent = '廠商分組加總與一鍵請款';
+        main.innerHTML = renderStatsPage();
+      } else if (state.activeTab === 'settings') {
+        titleEl.textContent = '系統設定與備份';
+        subEl.textContent = '預設單價、匯出 CSV 與還原';
+        main.innerHTML = renderSettingsPage();
+      }
+    }
+
+    // =========================================================================
+    // 4. 分頁一：明細頁 (List Page)
+    // =========================================================================
+    function getFilteredRecords() {
+      return state.records
+        .filter(r => {
+          if (state.filter.month !== 'ALL' && !r.date.startsWith(state.filter.month)) return false;
+          if (state.filter.status !== 'all' && r.status !== state.filter.status) return false;
+          if (state.filter.vendor !== 'all' && r.vendor !== state.filter.vendor) return false;
+          if (state.filter.keyword.trim()) {
+            const kw = state.filter.keyword.trim().toLowerCase();
+            const match = (r.vendor || '').toLowerCase().includes(kw) ||
+                          (r.location || '').toLowerCase().includes(kw) ||
+                          (r.note || '').toLowerCase().includes(kw);
+            if (!match) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    }
+
+    function renderListPage() {
+      const filtered = getFilteredRecords();
+      const allVendors = [...new Set(state.records.map(r => r.vendor).filter(Boolean))].sort();
+
+      // 自動算數彙總
+      let totalHours = 0, totalWorkDays = 0, totalAmount = 0, paidAmount = 0, unpaidAmount = 0;
+      filtered.forEach(r => {
+        totalHours += Number(r.hours) || 0;
+        totalWorkDays += Number(r.workDays) || 0;
+        const amt = Number(r.amount) || 0;
+        totalAmount += amt;
+        if (r.status === 'unpaid') unpaidAmount += amt;
+        else paidAmount += amt;
+      });
+
+      const isAll = state.filter.month === 'ALL';
+
+      return `
+        <!-- 月份選擇器 -->
+        <div class="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-2xl p-1.5">
+          <button onclick="changeFilterMonth(-1)" class="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-300 hover:bg-zinc-800 ${isAll ? 'opacity-30 pointer-events-none' : ''}">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="flex items-center gap-2">
+            <span class="text-base font-bold text-white tracking-wide">${formatMonthLabel(state.filter.month)}</span>
+            <button onclick="toggleAllMonth()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${isAll ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-white'}">
+              ${isAll ? '看單月' : '看全部'}
+            </button>
+          </div>
+          <button onclick="changeFilterMonth(1)" class="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-300 hover:bg-zinc-800 ${isAll ? 'opacity-30 pointer-events-none' : ''}">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- 自動算數摘要儀表板卡片 -->
+        <div class="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800/80 border border-zinc-800 rounded-3xl p-4 shadow-lg space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              應收總金額 (${filtered.length} 筆)
+            </span>
+            <span class="text-xs font-medium text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-lg">自動算數</span>
+          </div>
+          <div class="text-3xl font-black text-white tabular-nums tracking-tight">
+            <span class="text-base font-bold text-amber-400 mr-1">NT$</span>${formatMoney(totalAmount)}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div class="bg-zinc-950/70 border border-zinc-800/80 rounded-2xl p-3">
+              <div class="text-[11px] text-zinc-400 font-medium">總時數 / 總工數</div>
+              <div class="text-base font-bold text-zinc-100 tabular-nums mt-0.5">
+                ${formatNum(totalHours, 1)} <span class="text-xs font-normal text-zinc-400">hr</span>
+                <span class="text-zinc-600 mx-1">/</span>
+                <span class="text-amber-400">${formatNum(totalWorkDays, 2)}</span> <span class="text-xs font-normal text-zinc-400">工</span>
+              </div>
+            </div>
+            <div class="bg-zinc-950/70 border border-zinc-800/80 rounded-2xl p-3 space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-emerald-400 font-medium">已收</span>
+                <span class="font-bold text-emerald-300 tabular-nums">$${formatMoney(paidAmount)}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-rose-400 font-medium">未收</span>
+                <span class="font-bold text-rose-300 tabular-nums">$${formatMoney(unpaidAmount)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 篩選列：收款狀態 + 廠商 + 搜尋 -->
+        <div class="space-y-2.5">
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            ${['all', 'unpaid', 'cash', 'transfer'].map(st => {
+              const labels = { all: '全部狀態', unpaid: '未收款', cash: '已收現', transfer: '已匯款' };
+              const active = state.filter.status === st;
+              return `<button onclick="setFilter('status', '${st}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors ${active ? 'bg-amber-500 text-zinc-950 border-amber-400' : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'}">${labels[st]}</button>`;
+            }).join('')}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <select onchange="setFilter('vendor', this.value)" class="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-200 focus:outline-none focus:border-amber-500">
+              <option value="all">全部廠商</option>
+              ${allVendors.map(v => `<option value="${escapeHtml(v)}" ${state.filter.vendor === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}
+            </select>
+            <div class="relative">
+              <input type="text" value="${escapeHtml(state.filter.keyword)}" oninput="setFilterKeyword(this.value)" placeholder="搜尋廠商、地點..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-8 pr-3 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+              <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 出工紀錄卡片列表 -->
+        <div class="space-y-2.5">
+          ${filtered.length === 0 ? `
+            <div class="bg-zinc-900/60 border border-dashed border-zinc-800 rounded-3xl p-8 text-center space-y-2">
+              <div class="text-3xl">🚜</div>
+              <div class="text-sm font-bold text-zinc-300">目前沒有符合條件的出工紀錄</div>
+              <div class="text-xs text-zinc-500">點擊下方「＋記一筆」開始記錄，或切換月份查看</div>
+            </div>
+          ` : filtered.map(r => renderRecordCard(r)).join('')}
+        </div>
+      `;
+    }
+
+    function renderRecordCard(r) {
+      const meta = STATUS_META[r.status] || STATUS_META.unpaid;
+      return `
+        <div onclick="openEditForm('${r.id}')" class="bg-zinc-900 hover:bg-zinc-800/80 border border-zinc-800 rounded-2xl p-3.5 transition-colors cursor-pointer space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-amber-400 tabular-nums">${r.date} ${getWeekday(r.date)}</span>
+                ${r.isManualAmount ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">手動金額</span>' : ''}
+              </div>
+              <h3 class="text-base font-bold text-white truncate">${escapeHtml(r.vendor || '未填廠商')}</h3>
+              <p class="text-xs text-zinc-400 flex items-center gap-1 truncate">
+                <svg class="w-3.5 h-3.5 text-zinc-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                ${escapeHtml(r.location || '未填地點')}
+              </p>
+            </div>
+            <div class="text-right shrink-0 space-y-1.5">
+              <div class="text-lg font-black text-white tabular-nums">
+                <span class="text-xs font-semibold text-zinc-400 mr-0.5">$</span>${formatMoney(r.amount)}
+              </div>
+              <!-- 點擊膠囊快速切換收款狀態 -->
+              <button onclick="cycleRecordStatus(event, '${r.id}')" title="點擊快速切換狀態" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${meta.badge}">
+                <span class="w-1.5 h-1.5 rounded-full ${meta.dot}"></span>
+                ${meta.label}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-zinc-800/80 text-xs text-zinc-400">
+            <div class="flex items-center gap-2">
+              <span class="bg-zinc-950 border border-zinc-800 px-2 py-0.5 rounded-lg text-zinc-200 font-semibold tabular-nums">${formatNum(r.hours, 1)} 小時</span>
+              <span class="text-amber-400/90 font-semibold tabular-nums">${formatNum(r.workDays, 2)} 工</span>
+            </div>
+            ${r.note ? `<span class="text-zinc-500 truncate max-w-[160px]">${escapeHtml(r.note)}</span>` : '<span class="text-zinc-600 text-[11px]">點擊編輯 ›</span>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function changeFilterMonth(delta) {
+      if (state.filter.month === 'ALL') return;
+      state.filter.month = shiftMonth(state.filter.month, delta);
+      render();
+    }
+
+    function toggleAllMonth() {
+      if (state.filter.month === 'ALL') {
+        state.filter.month = getCurrentMonthStr();
+      } else {
+        state.filter.month = 'ALL';
+      }
+      render();
+    }
+
+    function setFilter(key, val) {
+      state.filter[key] = val;
+      render();
+    }
+
+    function setFilterKeyword(val) {
+      state.filter.keyword = val;
+      render();
+    }
+
+    function cycleRecordStatus(event, id) {
+      event.stopPropagation();
+      const order = ['unpaid', 'cash', 'transfer'];
+      const rec = state.records.find(r => r.id === id);
+      if (!rec) return;
+      const nextIdx = (order.indexOf(rec.status) + 1) % order.length;
+      rec.status = order[nextIdx];
+      saveRecords();
+      showToast(`已切換為「${STATUS_META[rec.status].label}」`);
+      render();
+    }
+
+    // =========================================================================
+    // 5. 分頁二：新增 / 編輯表單頁 (Add / Edit Form)
+    // =========================================================================
+    function openAddForm() {
+      state.editingId = null;
+      const s = state.settings;
+      const initialRate = s.pricingMode === 'hourly' ? s.hourlyRate : s.dailyRate;
+      const calc = calculateWorkAndAmount({
+        hours: s.baseHours,
+        pricingMode: s.pricingMode,
+        baseHours: s.baseHours,
+        rate: initialRate,
+        overtimeEnabled: s.overtimeEnabled,
+        overtimeMultiplier: s.overtimeMultiplier
+      });
+      state.form = {
+        date: getTodayStr(),
+        vendor: '',
+        location: '',
+        hours: s.baseHours,
+        pricingMode: s.pricingMode,
+        baseHours: s.baseHours,
+        rate: initialRate,
+        overtimeEnabled: s.overtimeEnabled,
+        overtimeMultiplier: s.overtimeMultiplier,
+        workDays: calc.workDays,
+        calculatedAmount: calc.calculatedAmount,
+        amount: calc.calculatedAmount,
+        isManualAmount: false,
+        status: s.defaultStatus,
+        note: ''
+      };
+      switchTab('form');
+    }
+
+    function openEditForm(id) {
+      const rec = state.records.find(r => r.id === id);
+      if (!rec) return;
+      state.editingId = id;
+      state.form = JSON.parse(JSON.stringify(rec));
+      switchTab('form');
+    }
+
+    function renderFormPage() {
+      const f = state.form;
+      const recentVendors = [...new Set(state.records.map(r => r.vendor).filter(Boolean))].slice(0, 8);
+      const recentLocations = [...new Set(state.records.map(r => r.location).filter(Boolean))].slice(0, 8);
+
+      return `
+        <form onsubmit="handleSaveForm(event)" class="space-y-4">
+          <!-- 即時自動算數預覽卡 -->
+          <div class="bg-gradient-to-br from-amber-500/20 via-zinc-900 to-zinc-900 border border-amber-500/40 rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">即時自動算數</span>
+              <span class="text-xs font-semibold text-zinc-300 bg-zinc-950/70 px-2.5 py-1 rounded-xl tabular-nums">
+                換算 <span id="preview-workdays" class="text-amber-400 font-black">${formatNum(f.workDays, 2)}</span> 工
+              </span>
+            </div>
+            <div class="flex items-end justify-between gap-3">
+              <div>
+                <div class="text-[11px] text-zinc-400">應收金額 (NT$)</div>
+                <div class="flex items-center gap-1 mt-0.5">
+                  <span class="text-lg font-bold text-amber-400">$</span>
+                  <input id="form-amount" type="number" inputmode="numeric" value="${f.amount}" oninput="handleManualAmountInput(this.value)" class="w-36 bg-transparent text-3xl font-black text-white tabular-nums focus:outline-none border-b border-dashed border-zinc-700 focus:border-amber-400" />
+                </div>
+              </div>
+              <button type="button" id="reset-amount-btn" onclick="resetManualAmount()" class="${f.isManualAmount ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-zinc-800 text-amber-400 text-[11px] font-bold">
+                恢復自動算數
+              </button>
+            </div>
+            <div id="preview-formula" class="text-[11px] text-zinc-400 tabular-nums">
+              ${getFormulaText(f)}
+            </div>
+          </div>
+
+          <!-- 日期 -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-2">
+            <label class="text-xs font-bold text-zinc-400">出工日期</label>
+            <input type="date" required value="${f.date}" onchange="updateFormField('date', this.value)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <!-- 廠商與常用快捷 -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
+            <label class="text-xs font-bold text-zinc-400">廠商 / 叫車老闆</label>
+            <input id="form-vendor" type="text" required value="${escapeHtml(f.vendor)}" oninput="updateFormField('vendor', this.value)" placeholder="例如：大安工程行、永信營造" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500" />
+            ${recentVendors.length > 0 ? `
+              <div class="flex flex-wrap gap-1.5 pt-0.5">
+                ${recentVendors.map(v => `
+                  <button type="button" onclick="quickFill('vendor', '${escapeJs(v)}')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium transition-colors">${escapeHtml(v)}</button>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 地點與常用快捷 -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
+            <label class="text-xs font-bold text-zinc-400">工地地點</label>
+            <input id="form-location" type="text" required value="${escapeHtml(f.location)}" oninput="updateFormField('location', this.value)" placeholder="例如：新店中正路工地" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500" />
+            ${recentLocations.length > 0 ? `
+              <div class="flex flex-wrap gap-1.5 pt-0.5">
+                ${recentLocations.map(loc => `
+                  <button type="button" onclick="quickFill('location', '${escapeJs(loc)}')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium transition-colors">${escapeHtml(loc)}</button>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 時數與快捷按鈕 -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-zinc-400">出工時數 (小時)</label>
+              <span class="text-[11px] text-zinc-500">支援小數如 4.5、8.5</span>
+            </div>
+            <input id="form-hours" type="number" step="0.5" min="0" required value="${f.hours}" oninput="updateCalcField('hours', this.value)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-lg font-black text-amber-400 tabular-nums focus:outline-none focus:border-amber-500" />
+            <div class="grid grid-cols-5 gap-1.5">
+              ${[
+                { h: 4, label: '4h 半工' },
+                { h: 8, label: '8h 1工' },
+                { h: 9, label: '9h' },
+                { h: 10, label: '10h' },
+                { h: 12, label: '12h' }
+              ].map(btn => `
+                <button type="button" onclick="setQuickHours(${btn.h})" class="py-2 rounded-xl text-xs font-bold border transition-colors ${Number(f.hours) === btn.h ? 'bg-amber-500 text-zinc-950 border-amber-400' : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700'}">${btn.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 計價模式與單價 -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+            <div class="grid grid-cols-2 gap-2 p-1 bg-zinc-950 rounded-xl border border-zinc-800">
+              <button type="button" onclick="switchPricingMode('daily')" class="py-2 rounded-lg text-xs font-bold transition-colors ${f.pricingMode === 'daily' ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-white'}">日薪制 (按工數)</button>
+              <button type="button" onclick="switchPricingMode('hourly')" class="py-2 rounded-lg text-xs font-bold transition-colors ${f.pricingMode === 'hourly' ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-white'}">時薪制 (按小時)</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="space-y-1">
+                <label class="text-[11px] font-semibold text-zinc-400">${f.pricingMode === 'daily' ? '日薪金額 (NT$/工)' : '時薪金額 (NT$/時)'}</label>
+                <input id="form-rate" type="number" min="0" value="${f.rate}" oninput="updateCalcField('rate', this.value)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-amber-500" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[11px] font-semibold text-zinc-400">基準工時 (小時/工)</label>
+                <input id="form-baseHours" type="number" step="0.5" min="1" value="${f.baseHours}" oninput="updateCalcField('baseHours', this.value)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-amber-500" />
+              </div>
+            </div>
+
+            ${f.pricingMode === 'daily' ? `
+              <div class="flex items-center justify-between pt-1 border-t border-zinc-800/80">
+                <label class="flex items-center gap-2 text-xs font-medium text-zinc-300 cursor-pointer">
+                  <input type="checkbox" ${f.overtimeEnabled ? 'checked' : ''} onchange="updateCalcField('overtimeEnabled', this.checked)" class="w-4 h-4 rounded accent-amber-500" />
+                  超過 ${f.baseHours}h 啟用加班費率
+                </label>
+                ${f.overtimeEnabled ? `
+                  <select onchange="updateCalcField('overtimeMultiplier', this.value)" class="bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs font-bold text-amber-400">
+                    <option value="1.33" ${Number(f.overtimeMultiplier) === 1.33 ? 'selected' : ''}>1.33 倍</option>
+                    <option value="1.5" ${Number(f.overtimeMultiplier) === 1.5 ? 'selected' : ''}>1.5 倍</option>
+                    <option value="2" ${Number(f.overtimeMultiplier) === 2 ? 'selected' : ''}>2.0 倍</option>
+                  </select>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 收款狀態 -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
+            <label class="text-xs font-bold text-zinc-400">收款狀態</label>
+            <div class="grid grid-cols-3 gap-2">
+              ${[
+                { id: 'cash', label: '已收現', activeCls: 'bg-emerald-500 text-zinc-950 border-emerald-400' },
+                { id: 'unpaid', label: '未收款', activeCls: 'bg-rose-500 text-white border-rose-400' },
+                { id: 'transfer', label: '已匯款', activeCls: 'bg-sky-500 text-zinc-950 border-sky-400' }
+              ].map(st => `
+                <button type="button" onclick="setFormStatus('${st.id}')" class="py-3 rounded-xl text-xs font-bold border transition-colors ${f.status === st.id ? st.activeCls : 'bg-zinc-950 text-zinc-400 border-zinc-800'}">${st.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 備註 -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-2">
+            <label class="text-xs font-bold text-zinc-400">備註（選填）</label>
+            <textarea rows="2" oninput="updateFormField('note', this.value)" placeholder="例如：加運費、油錢、月底請款..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500">${escapeHtml(f.note || '')}</textarea>
+          </div>
+
+          <!-- 儲存與刪除按鈕 -->
+          <div class="space-y-2.5 pt-2">
+            <button type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 font-black text-base shadow-lg shadow-amber-500/25">
+              ${state.editingId ? '儲存修改' : '儲存出工紀錄'}
+            </button>
+            ${state.editingId ? `
+              <button type="button" onclick="confirmDeleteRecord('${state.editingId}')" class="w-full py-3.5 rounded-2xl bg-zinc-900 border border-rose-500/30 text-rose-400 font-bold text-sm hover:bg-rose-500/10">
+                刪除此筆紀錄
+              </button>
+            ` : ''}
+          </div>
+        </form>
+      `;
+    }
+
+    function getFormulaText(f) {
+      if (f.pricingMode === 'hourly') {
+        return `算式：${f.hours} 小時 × $${formatMoney(f.rate)}/時 = $${formatMoney(f.calculatedAmount)}`;
+      }
+      if (f.overtimeEnabled && Number(f.hours) > Number(f.baseHours)) {
+        const ot = Number(f.hours) - Number(f.baseHours);
+        return `算式：日薪 $${formatMoney(f.rate)} + 加班 ${formatNum(ot, 1)}h × ${f.overtimeMultiplier}倍 = $${formatMoney(f.calculatedAmount)}`;
+      }
+      return `算式：(${f.hours}h ÷ ${f.baseHours}h) × 日薪 $${formatMoney(f.rate)} = $${formatMoney(f.calculatedAmount)}`;
+    }
+
+    function updateFormField(key, val) {
+      state.form[key] = val;
+    }
+
+    function quickFill(key, val) {
+      state.form[key] = val;
+      const el = document.getElementById(`form-${key}`);
+      if (el) el.value = val;
+    }
+
+    function setQuickHours(h) {
+      state.form.hours = h;
+      recalcForm(true);
+      render();
+    }
+
+    function switchPricingMode(mode) {
+      state.form.pricingMode = mode;
+      state.form.rate = mode === 'hourly' ? state.settings.hourlyRate : state.settings.dailyRate;
+      recalcForm(true);
+      render();
+    }
+
+    function setFormStatus(status) {
+      state.form.status = status;
+      render();
+    }
+
+    function updateCalcField(key, val) {
+      state.form[key] = (key === 'overtimeEnabled') ? Boolean(val) : Number(val);
+      recalcForm(false);
+      // 即時更新畫面預覽，不重繪整個表單避免輸入框失焦
+      const wdEl = document.getElementById('preview-workdays');
+      const amtEl = document.getElementById('form-amount');
+      const fmEl = document.getElementById('preview-formula');
+      if (wdEl) wdEl.textContent = formatNum(state.form.workDays, 2);
+      if (amtEl && !state.form.isManualAmount) amtEl.value = state.form.amount;
+      if (fmEl) fmEl.textContent = getFormulaText(state.form);
+      if (key === 'overtimeEnabled') render();
+    }
+
+    function recalcForm(forceResetManual) {
+      const calc = calculateWorkAndAmount(state.form);
+      state.form.workDays = calc.workDays;
+      state.form.calculatedAmount = calc.calculatedAmount;
+      if (forceResetManual || !state.form.isManualAmount) {
+        state.form.amount = calc.calculatedAmount;
+        state.form.isManualAmount = false;
+      }
+    }
+
+    function handleManualAmountInput(val) {
+      state.form.amount = Number(val) || 0;
+      state.form.isManualAmount = (state.form.amount !== state.form.calculatedAmount);
+      const btn = document.getElementById('reset-amount-btn');
+      if (btn) btn.classList.toggle('hidden', !state.form.isManualAmount);
+    }
+
+    function resetManualAmount() {
+      state.form.isManualAmount = false;
+      state.form.amount = state.form.calculatedAmount;
+      const amtEl = document.getElementById('form-amount');
+      if (amtEl) amtEl.value = state.form.amount;
+      const btn = document.getElementById('reset-amount-btn');
+      if (btn) btn.classList.add('hidden');
+      showToast('已恢復自動算數金額');
+    }
+
+    function handleSaveForm(e) {
+      e.preventDefault();
+      const f = state.form;
+      if (!f.vendor.trim()) {
+        showToast('請輸入廠商名稱', '⚠️');
+        return;
+      }
+      const recordData = {
+        ...f,
+        id: state.editingId || ('rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        vendor: f.vendor.trim(),
+        location: f.location.trim(),
+        note: (f.note || '').trim(),
+        hours: Number(f.hours) || 0,
+        amount: Math.round(Number(f.amount) || 0)
+      };
+
+      if (state.editingId) {
+        const idx = state.records.findIndex(r => r.id === state.editingId);
+        if (idx !== -1) state.records[idx] = recordData;
+        showToast('已更新出工紀錄');
+      } else {
+        state.records.unshift(recordData);
+        // 自動將明細頁月份切換至剛新增的月份
+        if (state.filter.month !== 'ALL') {
+          state.filter.month = recordData.date.slice(0, 7);
+        }
+        showToast('已新增出工紀錄');
+      }
+      saveRecords();
+      state.editingId = null;
+      switchTab('list');
+    }
+
+    function confirmDeleteRecord(id) {
+      showConfirmModal({
+        title: '刪除出工紀錄',
+        desc: '確定要刪除這筆紀錄嗎？刪除後將無法復原。',
+        confirmText: '確定刪除',
+        onConfirm: () => {
+          state.records = state.records.filter(r => r.id !== id);
+          saveRecords();
+          showToast('已刪除紀錄', '🗑️');
+          switchTab('list');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. 分頁三：統計與對帳報表頁 (Stats Page)
+    // =========================================================================
+    function getStatsRecords() {
+      const curMonth = getCurrentMonthStr();
+      const lastMonth = shiftMonth(curMonth, -1);
+      const curYear = curMonth.slice(0, 4);
+
+      return state.records.filter(r => {
+        if (state.stats.range === 'thisMonth') return r.date.startsWith(curMonth);
+        if (state.stats.range === 'lastMonth') return r.date.startsWith(lastMonth);
+        if (state.stats.range === 'thisYear') return r.date.startsWith(curYear);
+        return true;
+      });
+    }
+
+    function renderStatsPage() {
+      const list = getStatsRecords();
+      let totalHours = 0, totalWorkDays = 0, totalAmount = 0, cashAmount = 0, transferAmount = 0, unpaidAmount = 0;
+
+      // 廠商分組
+      const vendorMap = {};
+      list.forEach(r => {
+        const h = Number(r.hours) || 0;
+        const wd = Number(r.workDays) || 0;
+        const amt = Number(r.amount) || 0;
+        totalHours += h;
+        totalWorkDays += wd;
+        totalAmount += amt;
+        if (r.status === 'cash') cashAmount += amt;
+        else if (r.status === 'transfer') transferAmount += amt;
+        else unpaidAmount += amt;
+
+        const v = r.vendor || '未分類廠商';
+        if (!vendorMap[v]) {
+          vendorMap[v] = { vendor: v, count: 0, hours: 0, workDays: 0, total: 0, unpaid: 0, records: [] };
+        }
+        vendorMap[v].count += 1;
+        vendorMap[v].hours += h;
+        vendorMap[v].workDays += wd;
+        vendorMap[v].total += amt;
+        if (r.status === 'unpaid') vendorMap[v].unpaid += amt;
+        vendorMap[v].records.push(r);
+      });
+
+      const vendorList = Object.values(vendorMap).sort((a, b) => b.total - a.total);
+
+      // 月份長條圖資料（近 6 個月）
+      const months = [];
+      const baseMonth = getCurrentMonthStr();
+      for (let i = 5; i >= 0; i--) {
+        const m = shiftMonth(baseMonth, -i);
+        const mRecs = state.records.filter(r => r.date.startsWith(m));
+        months.push({
+          month: m,
+          label: `${Number(m.slice(5))}月`,
+          amount: mRecs.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+          hours: mRecs.reduce((s, r) => s + (Number(r.hours) || 0), 0)
+        });
+      }
+      const maxVal = Math.max(1, ...months.map(m => state.stats.chartMetric === 'amount' ? m.amount : m.hours));
+
+      return `
+        <!-- 區間切換 -->
+        <div class="grid grid-cols-4 gap-1.5 bg-zinc-900 border border-zinc-800 p-1 rounded-2xl">
+          ${[
+            { id: 'thisMonth', label: '本月' },
+            { id: 'lastMonth', label: '上月' },
+            { id: 'thisYear', label: '今年' },
+            { id: 'all', label: '全部' }
+          ].map(item => `
+            <button onclick="setStatsRange('${item.id}')" class="py-2 rounded-xl text-xs font-bold transition-colors ${state.stats.range === item.id ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-white'}">${item.label}</button>
+          `).join('')}
+        </div>
+
+        <!-- 總計數據卡 -->
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-zinc-400">區間出工總覽</span>
+            <span class="text-xs font-bold text-amber-400">${list.length} 筆紀錄</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-zinc-950 rounded-2xl p-2.5 border border-zinc-800/80">
+              <div class="text-[11px] text-zinc-500">總時數</div>
+              <div class="text-base font-black text-white tabular-nums mt-0.5">${formatNum(totalHours, 1)}<span class="text-[10px] font-normal text-zinc-400 ml-0.5">h</span></div>
+            </div>
+            <div class="bg-zinc-950 rounded-2xl p-2.5 border border-zinc-800/80">
+              <div class="text-[11px] text-zinc-500">總工數</div>
+              <div class="text-base font-black text-amber-400 tabular-nums mt-0.5">${formatNum(totalWorkDays, 2)}<span class="text-[10px] font-normal text-zinc-400 ml-0.5">工</span></div>
+            </div>
+            <div class="bg-zinc-950 rounded-2xl p-2.5 border border-zinc-800/80">
+              <div class="text-[11px] text-zinc-500">總應收</div>
+              <div class="text-base font-black text-white tabular-nums mt-0.5">$${formatMoney(totalAmount)}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs pt-1 border-t border-zinc-800/80">
+            <div><span class="text-zinc-500">現金：</span><span class="font-bold text-emerald-400 tabular-nums">$${formatMoney(cashAmount)}</span></div>
+            <div><span class="text-zinc-500">匯款：</span><span class="font-bold text-sky-400 tabular-nums">$${formatMoney(transferAmount)}</span></div>
+            <div class="text-right"><span class="text-zinc-500">未收：</span><span class="font-bold text-rose-400 tabular-nums">$${formatMoney(unpaidAmount)}</span></div>
+          </div>
+        </div>
+
+        <!-- 廠商別自動統計表 -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-sm font-bold text-white">廠商別對帳統計</h2>
+            <span class="text-[11px] text-zinc-400">支援一鍵複製 LINE 請款單</span>
+          </div>
+
+          ${vendorList.length === 0 ? `
+            <div class="bg-zinc-900/60 border border-dashed border-zinc-800 rounded-2xl p-6 text-center text-xs text-zinc-500">此區間尚無出工紀錄</div>
+          ` : vendorList.map(v => `
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-white">${escapeHtml(v.vendor)}</h3>
+                  <div class="text-xs text-zinc-400 mt-0.5 tabular-nums">
+                    ${v.count} 筆 · ${formatNum(v.hours, 1)} 小時 (${formatNum(v.workDays, 2)} 工)
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-base font-black text-white tabular-nums">$${formatMoney(v.total)}</div>
+                  ${v.unpaid > 0
+                    ? `<div class="text-xs font-bold text-rose-400 tabular-nums">未收 $${formatMoney(v.unpaid)}</div>`
+                    : `<div class="text-xs font-bold text-emerald-400">已結清</div>`
+                  }
+                </div>
+              </div>
+              <button onclick="copyVendorStatement('${escapeJs(v.vendor)}')" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-amber-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                複製 LINE 請款明細
+              </button>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- 近 6 個月趨勢長條圖 -->
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">近 6 個月趨勢</h2>
+            <div class="flex bg-zinc-950 border border-zinc-800 rounded-xl p-0.5 text-[11px] font-bold">
+              <button onclick="setChartMetric('amount')" class="px-2.5 py-1 rounded-lg ${state.stats.chartMetric === 'amount' ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400'}">金額</button>
+              <button onclick="setChartMetric('hours')" class="px-2.5 py-1 rounded-lg ${state.stats.chartMetric === 'hours' ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400'}">時數</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-6 gap-2 items-end h-36 pt-4">
+            ${months.map(m => {
+              const val = state.stats.chartMetric === 'amount' ? m.amount : m.hours;
+              const pct = Math.max(4, Math.round((val / maxVal) * 100));
+              const displayVal = state.stats.chartMetric === 'amount'
+                ? (val >= 1000 ? `${(val / 1000).toFixed(1)}k` : val)
+                : `${formatNum(val, 1)}h`;
+              return `
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <span class="text-[10px] font-bold text-zinc-400 tabular-nums">${val > 0 ? displayVal : ''}</span>
+                  <div class="w-full bg-zinc-950 rounded-t-xl h-24 flex items-end overflow-hidden border border-zinc-800/60">
+                    <div style="height: ${val > 0 ? pct : 0}%" class="w-full bg-gradient-to-t from-orange-500 to-amber-400 rounded-t-lg transition-all duration-500"></div>
+                  </div>
+                  <span class="text-[11px] font-semibold text-zinc-400">${m.label}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function setStatsRange(range) {
+      state.stats.range = range;
+      render();
+    }
+
+    function setChartMetric(metric) {
+      state.stats.chartMetric = metric;
+      render();
+    }
+
+    function copyVendorStatement(vendorName) {
+      const rangeLabels = { thisMonth: '本月', lastMonth: '上月', thisYear: '今年', all: '全部' };
+      const recs = getStatsRecords()
+        .filter(r => (r.vendor || '未分類廠商') === vendorName)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      let totalHours = 0, totalWorkDays = 0, totalAmt = 0, unpaidAmt = 0;
+      const lines = recs.map(r => {
+        totalHours += Number(r.hours) || 0;
+        totalWorkDays += Number(r.workDays) || 0;
+        totalAmt += Number(r.amount) || 0;
+        if (r.status === 'unpaid') unpaidAmt += Number(r.amount) || 0;
+        const st = STATUS_META[r.status]?.label || '';
+        return `• ${r.date.slice(5)} ${r.location}｜${formatNum(r.hours, 1)}h (${formatNum(r.workDays, 2)}工)｜$${formatMoney(r.amount)} [${st}]`;
+      });
+
+      const text = [
+        `【怪手出工對帳明細】`,
+        `廠商：${vendorName}（${rangeLabels[state.stats.range]}）`,
+        `------------------------`,
+        ...lines,
+        `------------------------`,
+        `總計：${recs.length} 筆｜${formatNum(totalHours, 1)} 小時 (${formatNum(totalWorkDays, 2)} 工)`,
+        `應收總額：NT$ ${formatMoney(totalAmt)}`,
+        `未收尾款：NT$ ${formatMoney(unpaidAmt)}`
+      ].join('\n');
+
+      copyToClipboard(text);
+    }
+
+    // =========================================================================
+    // 7. 分頁四：設定與備份頁 (Settings Page)
+    // =========================================================================
+    function renderSettingsPage() {
+      const s = state.settings;
+      return `
+        <!-- 預設計價參數 -->
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-4">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-amber-400"></span>
+            預設計價參數
+          </h2>
+
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-300">預設計價模式</span>
+              <select onchange="updateSetting('pricingMode', this.value)" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-amber-400">
+                <option value="daily" ${s.pricingMode === 'daily' ? 'selected' : ''}>日薪制 (按工數)</option>
+                <option value="hourly" ${s.pricingMode === 'hourly' ? 'selected' : ''}>時薪制 (按小時)</option>
+              </select>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-300">預設基準工時 (小時/工)</span>
+              <input type="number" step="0.5" min="1" value="${s.baseHours}" onchange="updateSetting('baseHours', Number(this.value))" class="w-24 text-right bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white tabular-nums" />
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-300">預設日薪 (NT$/工)</span>
+              <input type="number" min="0" value="${s.dailyRate}" onchange="updateSetting('dailyRate', Number(this.value))" class="w-28 text-right bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white tabular-nums" />
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-300">預設時薪 (NT$/時)</span>
+              <input type="number" min="0" value="${s.hourlyRate}" onchange="updateSetting('hourlyRate', Number(this.value))" class="w-28 text-right bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white tabular-nums" />
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-300">預設收款狀態</span>
+              <select onchange="updateSetting('defaultStatus', this.value)" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white">
+                <option value="cash" ${s.defaultStatus === 'cash' ? 'selected' : ''}>已收現</option>
+                <option value="unpaid" ${s.defaultStatus === 'unpaid' ? 'selected' : ''}>未收款</option>
+                <option value="transfer" ${s.defaultStatus === 'transfer' ? 'selected' : ''}>已匯款</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 資料匯出與備份 -->
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-3">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-amber-400"></span>
+            報表匯出與資料備份
+          </h2>
+
+          <button onclick="exportCSV()" class="w-full py-3.5 px-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 font-bold text-sm flex items-center justify-between transition-colors">
+            <span>匯出 CSV 報表 (Excel / 試算表)</span>
+            <span>📥</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportJSON()" class="py-3 px-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs transition-colors">
+              匯出 JSON 備份
+            </button>
+            <button onclick="document.getElementById('json-import-input').click()" class="py-3 px-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs transition-colors">
+              匯入 JSON 還原
+            </button>
+          </div>
+        </div>
+
+        <!-- 系統維護 -->
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-2.5">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-zinc-500"></span>
+            測試與重置
+          </h2>
+          <button onclick="confirmLoadSample()" class="w-full py-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold text-xs transition-colors">
+            載入範例資料（4 筆示範紀錄）
+          </button>
+          <button onclick="confirmClearAll()" class="w-full py-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-semibold text-xs transition-colors">
+            清空所有記帳資料
+          </button>
+        </div>
+
+        <p class="text-center text-[11px] text-zinc-600 pt-2">
+          資料皆安全儲存於您的裝置瀏覽器中 (LocalStorage)
+        </p>
+      `;
+    }
+
+    function updateSetting(key, val) {
+      state.settings[key] = val;
+      saveSettings();
+      showToast('已更新預設設定');
+    }
+
+    function exportCSV() {
+      if (state.records.length === 0) {
+        showToast('目前沒有資料可匯出', '⚠️');
+        return;
+      }
+      const headers = ['日期', '廠商', '地點', '時數', '工數', '計價模式', '單價', '應收金額', '收款狀態', '備註'];
+      const rows = state.records
+        .slice()
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(r => [
+          r.date,
+          r.vendor,
+          r.location,
+          r.hours,
+          r.workDays,
+          r.pricingMode === 'hourly' ? '時薪制' : '日薪制',
+          r.rate,
+          r.amount,
+          STATUS_META[r.status]?.label || r.status,
+          (r.note || '').replace(/\n/g, ' ')
+        ].map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','));
+
+      // 加上 UTF-8 BOM 確保 Excel 開啟繁體中文不亂碼
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      downloadFile(csvContent, `怪手記帳本_${getTodayStr()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('已匯出 CSV 報表');
+    }
+
+    function exportJSON() {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings: state.settings,
+        records: state.records
+      };
+      downloadFile(JSON.stringify(payload, null, 2), `怪手記帳本備份_${getTodayStr()}.json`, 'application/json');
+      showToast('已匯出 JSON 備份');
+    }
+
+    function handleImportJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.records)) {
+            state.records = data.records;
+            if (data.settings) state.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+            saveRecords();
+            saveSettings();
+            showToast(`已成功還原 ${data.records.length} 筆紀錄`);
+            switchTab('list');
+          } else {
+            showToast('備份檔案格式不正確', '⚠️');
+          }
+        } catch (err) {
+          showToast('讀取檔案失敗', '⚠️');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function confirmLoadSample() {
+      showConfirmModal({
+        title: '載入範例資料',
+        desc: '這將會以 4 筆示範紀錄取代目前的資料，確定要繼續嗎？',
+        confirmText: '確定載入',
+        confirmColor: 'bg-amber-500 hover:bg-amber-400 !text-zinc-950',
+        onConfirm: () => {
+          state.records = JSON.parse(JSON.stringify(SAMPLE_RECORDS));
+          state.filter.month = '2026-12';
+          saveRecords();
+          showToast('已載入範例資料');
+          switchTab('list');
+        }
+      });
+    }
+
+    function confirmClearAll() {
+      showConfirmModal({
+        title: '清空所有資料',
+        desc: '確定要刪除全部出工紀錄嗎？建議先匯出 JSON 備份，清空後無法復原。',
+        confirmText: '確定清空',
+        onConfirm: () => {
+          state.records = [];
+          saveRecords();
+          showToast('已清空所有資料', '🗑️');
+          switchTab('list');
+        }
+      });
+    }
+
+    // HTML / JS 跳脫防 XSS
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeJs(str) {
+      return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    // 啟動應用程式
+    initData();
+    render();
+  </script>
+</body>
+</html>
